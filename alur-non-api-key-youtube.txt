@@ -1,0 +1,173 @@
+ALUR MODE TANPA API KEY - LINK YOUTUBE
+LingkaClips.ai
+
+TUJUAN DOKUMEN
+Dokumen ini menjelaskan alur pemrosesan link YouTube ketika aplikasi
+digunakan tanpa API key Gemini atau API key AI cloud lainnya.
+
+RINGKASAN
+Ada dua cara utama membuat klip dari link YouTube tanpa memasukkan Gemini
+API key ke LingkaClips:
+
+1. Rentang manual: pengguna mengisi waktu mulai DAN selesai. Sistem langsung
+   mengambil segmen tersebut; AI tidak memilih timestamp.
+2. Pilih momen otomatis: waktu mulai/selesai kosong atau tidak lengkap.
+   LingkaClips mengambil subtitle untuk menentukan waktu akhir klip, lalu
+   meminta vid2context memilih satu atau beberapa waktu mulai. Jika
+   vid2context tidak dapat dipakai, sistem beralih ke llama-cli lokal.
+
+Permintaan LingkaClips ke vid2context hanya membawa URL YouTube dan jumlah
+momen, bukan API key. vid2context berjalan sebagai layanan lokal di
+127.0.0.1:8790. Layanan itu dapat memakai rantai model lokal/gratisnya
+sendiri; konfigurasi startup membatasi provider berbayar dan mengosongkan
+GEMINI_API_KEY hanya untuk proses vid2context.
+
+Pengambilan subtitle dan segmen memakai yt-dlp. Video penuh tidak diunduh
+untuk analisis subtitle maupun render klip bertimestamp.
+
+PERSIAPAN
+- yt-dlp tersedia untuk mengambil subtitle dan segmen YouTube.
+- vid2context berada di folder sejajar LingkaClips. mulai.bat dapat
+  meng-clone folder itu jika belum ada dan menjalankan npm install hanya
+  jika node_modules\.bin\tsx.cmd belum tersedia.
+- vid2context dijalankan pada port 8790. Jika port sudah dipakai, batch
+  tidak menjalankan instance kedua.
+- vid2context mensyaratkan Node.js ^22.20.0 atau >=24.5.0. mulai.bat tetap
+  mencoba menjalankannya dan memperingatkan bila tidak siap; LingkaClips
+  tetap berjalan.
+- llama-cli dan model GGUF diperlukan hanya untuk fallback lokal (atau
+  pemilihan dari video upload). Model default:
+  models\Qwen3-0.6B-Q4_K_M.gguf
+  Runtime dicari pada models\llama-cli.exe, tools\llama-cli.exe, atau
+  path yang diatur lewat LLAMA_CLI_PATH.
+- Pengguna tidak perlu memasukkan Gemini API key untuk alur ini.
+
+ALUR A - RENTANG KLIP DIISI MANUAL
+
+1. Pengguna memilih sumber "Link Online" dan menempel link YouTube.
+2. Pengguna mengisi waktu mulai dan waktu selesai. Format yang diterima:
+   detik, MM:SS, atau HH:MM:SS. Waktu selesai harus setelah waktu mulai.
+3. Pengguna menekan "Buat Klip Sekarang".
+4. Browser mengirim pengaturan dan rentang waktu ke endpoint /api/clip.
+5. Server meminta yt-dlp mengambil bagian video pada rentang itu dengan
+   download-sections. Jika gagal, server melaporkan kegagalan segmen dan
+   tidak beralih ke unduhan video penuh.
+6. Server memeriksa video segmen, menerapkan pengaturan layout dan format,
+   lalu merender klip.
+7. Jika subtitle klip diaktifkan, audio klip dapat ditranskripsi secara
+   lokal dengan Whisper untuk membuat subtitle.
+8. Hasil render disimpan di folder output dan ditampilkan pada tab Hasil.
+
+Catatan: rentang manual tidak membutuhkan proses pengambilan subtitle untuk
+menentukan momen. Pengguna sendiri yang menentukan bagian videonya.
+
+ALUR B - WAKTU KOSONG / TIDAK LENGKAP, PILIH MOMEN OTOMATIS
+
+1. Pengguna memilih "Link Online", menempel link YouTube, lalu menekan
+   "Buat Klip Sekarang" tanpa mengisi kedua waktu secara lengkap, atau
+   menjalankan tombol AI lokal pada panel AI.
+2. Browser memulai tugas mode local. Untuk link YouTube, jumlah momen
+   dibatasi 1-30 oleh server. Pilihan jumlah pada UI saat ini adalah
+   1, 3, 5, atau 8.
+3. Sebelum meminta vid2context, LingkaClips mengambil subtitle menggunakan
+   yt-dlp --skip-download. Bahasa dicoba berurutan: Indonesia (id), lalu
+   Inggris (en); subtitle manual maupun otomatis dapat dipakai.
+4. VTT dibersihkan dari tag dan pengulangan, diberi timestamp, lalu
+   dikelompokkan menjadi baris transkrip. Transkrip online dapat diambil
+   dari cache memori (maksimal 20 entri). File VTT sementara dibersihkan.
+5. Jika subtitle id/en tidak ditemukan atau kosong, proses berhenti sebelum
+   pemanggilan vid2context. Aplikasi tidak mengunduh seluruh video untuk
+   menjalankan speech-to-text pada link YouTube.
+6. Untuk video yang memiliki transkrip, LingkaClips mengirim GET ke
+   http://127.0.0.1:8790/api/v1/key-moments dengan parameter URL-encoded
+   "url" dan "count". Tidak ada header/API key yang dikirim.
+7. Endpoint mengembalikan objek KeyMomentsResult. LingkaClips membaca
+   moments[].startSec, moments[].title, dan moments[].why. vid2context
+   memilih serta memverifikasi waktu mulai terhadap segmen transkripnya.
+8. Karena endpoint tidak memberikan waktu selesai, LingkaClips memakai
+   transkrip hasil langkah 3 untuk menghitungnya. Waktu selesai dipilih
+   pada batas baris subtitle; batas dengan akhir kalimat diprioritaskan.
+   Durasi harus berada dalam minDur-maxDur (default 20-75 detik), tidak
+   melewati batas scan dan tr.durationSec, serta tidak tumpang-tindih dengan
+   klip lain. Momen yang tidak memenuhi batas ini dibuang. Jika tidak ada
+   momen yang bisa dibuat menjadi rentang valid, sistem beralih ke llama-cli.
+9. Hasil dipetakan ke format momen lokal yang dipakai dashboard. Pemilihan
+   dapat menghasilkan beberapa momen. Tombol AI lokal menampilkan daftarnya
+   untuk dipilih atau dirender batch. Pada alur autoCreate dari tombol
+   "Buat Klip Sekarang", dashboard otomatis merender momen pertama saja.
+10. Jika hasil vid2context valid, alur local selesai tanpa memerlukan model
+    GGUF atau llama-cli. Untuk render, browser melanjutkan ke /api/clip dan
+    yt-dlp hanya mengambil segmen terpilih dengan download-sections.
+11. Server menerapkan layout/format. Jika subtitle klip diaktifkan, audio
+    klip dapat ditranskripsi lokal dengan Whisper. Hasil disimpan di folder
+    output; file sementara render dibersihkan.
+
+ALUR FALLBACK - LLAMA-CLI LOKAL
+
+- Jika vid2context tidak berjalan/belum siap, mengembalikan error, timeout
+  setelah 10 menit, mengembalikan daftar kosong/tidak valid, atau tidak ada
+  rentang timestamp yang valid, server mencatat alasannya dan menjalankan
+  alur llama-cli lama.
+- Jika focusHint atau campaignBrief diisi, vid2context dilewati karena
+  endpoint tidak mendukung keduanya; log mencatat penggunaan llama-cli.
+- Pemeriksaan keberadaan model GGUF dan llama-cli dilakukan saat fallback
+  benar-benar diperlukan. Fallback menyusun kandidat dari transkrip dan
+  meminta model memilih satu Gold Moment.
+- Tombol batal membatalkan request vid2context; pembatalan pengguna tidak
+  memulai fallback.
+- Video upload lokal tetap memakai alur lama: audio ditranskripsi dengan
+  Whisper, kemudian model GGUF memilih satu momen. vid2context tidak dipakai.
+
+Catatan batas durasi: tr.durationSec berasal dari timestamp subtitle
+terakhir yang dibaca, bukan metadata durasi video yang terpisah. Nilai ini
+menjadi batas konservatif bersama MAX_SCAN_SECONDS; akibatnya beberapa
+momen dekat akhir video mungkin tidak dapat dibuat atau durasinya lebih
+pendek daripada durasi video sebenarnya.
+
+ALUR CADANGAN - TRANSKRIP MANUAL COPY-PASTE
+
+Pada bagian AI Otomatis, "Mode tanpa API key" menyediakan pilihan
+"Tarik Transkrip". Pilihan ini mengambil subtitle dari link online tanpa
+mengunduh video, lalu menampilkan transkrip dan prompt untuk disalin.
+Pengguna dapat mengirimkannya sendiri ke layanan AI pilihannya, lalu
+menempel hasil timestamp/JSON untuk ditampilkan sebagai daftar momen.
+
+Pengiriman transkrip ke layanan AI eksternal pada cara copy-paste ini
+dilakukan sendiri oleh pengguna, bukan oleh aplikasi.
+
+BATASAN DAN KONDISI GAGAL
+- Link harus berupa URL HTTP/HTTPS yang didukung yt-dlp.
+- Jika yt-dlp tidak tersedia, subtitle atau segmen tidak dapat diambil.
+- vid2context menerima URL dan count saja dari LingkaClips; proses
+  vid2context sendiri dapat memakai model lokal/gratis. mulai.bat mengatur
+  VID2CONTEXT_ALLOW_PAID=0 dan mengosongkan GEMINI_API_KEY khusus untuk
+  proses vid2context, bukan untuk proses LingkaClips.
+- Jika vid2context tidak tersedia dan fallback diperlukan, file model GGUF
+  serta llama-cli harus tersedia. Tanpa keduanya, tugas akan gagal dengan
+  pesan model/runtime yang sesuai.
+- Jika video tidak menyediakan subtitle id/en yang dapat dibaca,
+  LingkaClips tidak punya transkrip untuk menghitung waktu selesai; gunakan
+  video lokal agar Whisper membuat transkrip, atau gunakan alur manual.
+- Jumlah momen YouTube dari vid2context bisa lebih sedikit dari count yang
+  diminta bila timestamp/durasi tidak valid atau klip akan tumpang-tindih.
+- Cache transkrip online berada di memori server (maksimal 20 entri);
+  jika link yang sama masih ada di cache, pengambilan subtitle dapat dilewati.
+
+PERBEDAAN DENGAN MODE GEMINI/API
+- Mode local YouTube: subtitle LingkaClips untuk menghitung rentang, lalu
+  vid2context untuk memilih startSec; fallback-nya llama-cli. Tidak ada
+  Gemini API key yang dikirim.
+- Mode local upload: Whisper lokal + llama-cli seperti sebelumnya.
+- Rentang manual: tidak memakai AI untuk menentukan timestamp.
+- Dengan API Gemini: analisis momen melalui Gemini dan fitur tambahan sesuai
+  alur API. Alur API dan manual tidak diubah oleh integrasi vid2context.
+
+RUJUKAN IMPLEMENTASI
+- mulai.bat: clone/install bersyarat, cek port, environment terisolasi,
+  startup vid2context di background, dan log.
+- vid2context-client.js: request GET lokal, count, timeout, dan pembatalan.
+- dashboard.html: pemanggilan tugas local, daftar momen, serta render batch.
+- server.js: processAiJob, fallback lokal, inferensi rentang, dan render.
+- ai_finder.js: fetchYoutubeTranscript dan konfigurasi model lokal.
+- gemini-helper.js: format hasil lokal yang dipakai kembali dashboard.
+- engine.py: transkripsi Whisper lokal untuk audio video/klip.

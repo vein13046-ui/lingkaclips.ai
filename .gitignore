@@ -1,0 +1,21 @@
+﻿AntonFont/
+Bebas-Neue/
+clippyme/
+
+# Local secrets
+.env
+api.key
+
+# Generated media and local runtime data
+uploads/
+output/
+meta/
+temp/
+venv/
+__pycache__/
+*.py[cod]
+
+# Local backups and large downloadable AI models
+*.bak
+models/*
+!models/LICENSE-yunet.txt
