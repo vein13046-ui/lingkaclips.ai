@@ -74,12 +74,13 @@ where curl.exe >nul 2>nul
 if errorlevel 1 (
     echo [WARN] Tidak dapat memeriksa kesiapan vid2context; cek vid2context.log.
 ) else (
-    for /L %%I in (1,1,15) do (
-        curl.exe --fail --silent --max-time 2 http://127.0.0.1:8790/api/v1/healthz >nul 2>nul
+    rem First startup can take longer while Node resolves and initializes packages.
+    for /L %%I in (1,1,30) do (
+        curl.exe --fail --silent --max-time 1 http://127.0.0.1:8790/api/v1/healthz >nul 2>nul
         if not errorlevel 1 goto :vid2contextReady
         timeout /t 1 /nobreak >nul
     )
-    echo [WARN] vid2context belum siap atau gagal start; cek vid2context.log. LingkaClips tetap akan dijalankan.
+    echo [WARN] vid2context belum merespons setelah 60 detik; cek vid2context.log. LingkaClips tetap akan dijalankan.
 )
 goto :startLingka
 :vid2contextReady

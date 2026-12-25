@@ -23,6 +23,7 @@ const TEMP_DIR = path.join(ROOT_DIR, 'temp');
 const OUTPUT_DIR = path.join(ROOT_DIR, 'output');
 const META_DIR = path.join(ROOT_DIR, 'meta');
 const FONTS_DIR = path.join(ROOT_DIR, 'fonts');
+const ICON_DIR = path.join(ROOT_DIR, 'icon');
 const DASHBOARD_PATH = path.join(ROOT_DIR, 'dashboard.html');
 const ENGINE_PATH = path.join(ROOT_DIR, 'engine.py');
 
@@ -1949,6 +1950,23 @@ const server = http.createServer(async (req, res) => {
   const pathname = reqUrl.pathname;
 
   try {
+    if (req.method === 'GET' && pathname.startsWith('/icon/')) {
+      const name = safeDecodeParam(pathname.slice('/icon/'.length));
+      if (!name || name !== 'Logo Pita L-C Berkilau.png') {
+        return sendJson(res, 404, { ok: false, error: 'Ikon tidak ditemukan.' });
+      }
+      const full = safeResolveIn(ICON_DIR, name);
+      if (!full || !fs.existsSync(full)) {
+        return sendJson(res, 404, { ok: false, error: 'Ikon tidak ditemukan.' });
+      }
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return pipeFileStream(res, full);
+    }
+
     if (req.method === 'GET' && pathname.startsWith('/fonts/')) {
       const name = safeDecodeParam(pathname.slice('/fonts/'.length));
       if (!name || name !== path.basename(name) || !/\.(ttf|otf)$/i.test(name)) {
