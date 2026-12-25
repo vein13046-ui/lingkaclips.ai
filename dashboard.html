@@ -440,6 +440,33 @@
         linear-gradient(180deg, #0d2136 0%, #0d3a4b 45%, #111c29 46%, #0b131d 100%);
       overflow: hidden;
     }
+    .pv-podcast-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; background: #080b12; }
+    .pv-podcast-panel {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 34%, #5a3d71 0%, #263758 62%, #111a2a 100%);
+    }
+    .pv-podcast-panel + .pv-podcast-panel { border-top: 3px solid rgba(8, 11, 18, 0.95); }
+    .pv-podcast-panel:nth-child(2) { background: radial-gradient(ellipse at 50% 34%, #315a68 0%, #243b54 62%, #101925 100%); }
+    .pv-podcast-panel .pv-person { width: 61%; max-height: 94%; }
+    .pv-podcast-label {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      padding: 2px 5px;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 4px;
+      background: rgba(0,0,0,0.48);
+      color: rgba(255,255,255,0.88);
+      font-size: 7px;
+      font-weight: 800;
+      letter-spacing: 0.25px;
+    }
     .pv-game-grid {
       position: absolute;
       inset: 46% 0 0 0;
@@ -734,6 +761,26 @@
       flex: 1;
       background: linear-gradient(180deg, #0f3a4a, #0b1622);
     }
+    .lt-podcast { display: flex; flex-direction: column; }
+    .lt-podcast > i {
+      position: relative;
+      display: block;
+      flex: 1;
+      background: linear-gradient(135deg, #513268, #253d68);
+    }
+    .lt-podcast > i + i { border-top: 2px solid rgba(10, 14, 22, 0.9); }
+    .lt-podcast > i::after {
+      content: "";
+      position: absolute;
+      width: 11px;
+      height: 11px;
+      left: 50%;
+      top: 5px;
+      transform: translateX(-50%);
+      border-radius: 50% 50% 42% 42%;
+      background: #e8c3a5;
+      box-shadow: 0 10px 0 5px rgba(28, 43, 66, 0.95);
+    }
 
     /* Visual Subtitle Style & Font Cards */
     #subControls { min-width: 0; }
@@ -870,7 +917,7 @@
     /* Visual Position Mini Cards */
     .pos-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
     }
     .pos-card {
@@ -921,6 +968,11 @@
       bottom: 60%;
       border-top: 1px dashed rgba(34,211,238,0.8);
     }
+    .pos-mini.p-tl i, .pos-mini.p-ml i, .pos-mini.p-bl i { left:2px; right:9px; }
+    .pos-mini.p-tr i, .pos-mini.p-mr i, .pos-mini.p-br i { left:9px; right:2px; }
+    .pos-mini.p-tl i, .pos-mini.p-tc i, .pos-mini.p-tr i { top:4px; }
+    .pos-mini.p-ml i, .pos-mini.p-center i, .pos-mini.p-mr i { top:50%; transform:translateY(-50%); }
+    .pos-mini.p-bl i, .pos-mini.p-bc i, .pos-mini.p-br i { bottom:4px; }
 
     /* Compact Visual Chips (Maks Kata & Huruf Kapital) */
     .chip-row {
@@ -1524,6 +1576,11 @@
                 <div class="v-lbl">Split Gamer</div>
                 <div class="v-sub">Cam + Game</div>
               </button>
+              <button type="button" class="v-card" data-val="split_podcast">
+                <div class="lay-thumb lt-podcast"><i></i><i></i></div>
+                <div class="v-lbl">Split Podcast</div>
+                <div class="v-sub">2 Wajah (Atas–Bawah)</div>
+              </button>
             </div>
 
             <div id="blurFgBox" style="background:#0d1320;border:1px solid var(--line);border-radius:11px;padding:10px;margin-bottom:12px;">
@@ -1713,26 +1770,23 @@
                   <input class="color-pick" type="color" id="subColorPick" value="#FFE14D" />
                 </div>
               </div>
-              <div>
+              <div id="subPositionControl">
                 <label class="lbl">Posisi Teks</label>
                 <div class="pos-grid" id="posGroup">
-                  <button type="button" class="pos-card" data-val="top">
-                    <div class="pos-mini p-top"><i></i></div>
-                    Atas
-                  </button>
-                  <button type="button" class="pos-card" data-val="middle">
-                    <div class="pos-mini p-mid"><i></i></div>
-                    Tengah
-                  </button>
-                  <button type="button" class="pos-card active" data-val="bottom">
-                    <div class="pos-mini p-bot"><i></i></div>
-                    Bawah
-                  </button>
-                  <button type="button" class="pos-card" data-val="seam">
-                    <div class="pos-mini p-seam"><i></i></div>
-                    Split
-                  </button>
-              <button type="button" class="pos-card" data-val="template"><div class="pos-mini p-bot"><i></i></div>Template</button>
+                  <button type="button" class="pos-card" data-val="top-left"><div class="pos-mini p-tl"><i></i></div>Kiri Atas</button>
+                  <button type="button" class="pos-card" data-val="top-center"><div class="pos-mini p-tc"><i></i></div>Tengah Atas</button>
+                  <button type="button" class="pos-card" data-val="top-right"><div class="pos-mini p-tr"><i></i></div>Kanan Atas</button>
+                  <button type="button" class="pos-card" data-val="middle-left"><div class="pos-mini p-ml"><i></i></div>Kiri Tengah</button>
+                  <button type="button" class="pos-card" data-val="center"><div class="pos-mini p-center"><i></i></div>Tengah</button>
+                  <button type="button" class="pos-card" data-val="middle-right"><div class="pos-mini p-mr"><i></i></div>Kanan Tengah</button>
+                  <button type="button" class="pos-card" data-val="bottom-left"><div class="pos-mini p-bl"><i></i></div>Kiri Bawah</button>
+                  <button type="button" class="pos-card active" data-val="bottom-center"><div class="pos-mini p-bc"><i></i></div>Tengah Bawah</button>
+                  <button type="button" class="pos-card" data-val="bottom-right"><div class="pos-mini p-br"><i></i></div>Kanan Bawah</button>
+                  <button type="button" class="pos-card" data-val="top"><div class="pos-mini p-top"><i></i></div>Atas (lama)</button>
+                  <button type="button" class="pos-card" data-val="middle"><div class="pos-mini p-mid"><i></i></div>Tengah (lama)</button>
+                  <button type="button" class="pos-card" data-val="bottom"><div class="pos-mini p-bot"><i></i></div>Bawah (lama)</button>
+                  <button type="button" class="pos-card" data-val="seam"><div class="pos-mini p-seam"><i></i></div>Split</button>
+                  <button type="button" class="pos-card" data-val="template"><div class="pos-mini p-bot"><i></i></div>Template</button>
                 </div>
               </div>
             </div>
@@ -1882,6 +1936,7 @@
       zoom: 'Zoom',
       face: 'Fokus Wajah',
       gamer: 'Split Gamer',
+      split_podcast: 'Split Podcast',
     };
     const SAMPLE_WORDS = ['Ini', 'contoh', 'subtitle', 'keren', 'FYP'];
 
@@ -1906,7 +1961,7 @@
       subTheme: 'hormozi',
       subFont: 'Arial Black',
       subColor: '#FFE14D',
-      subPosition: 'bottom',
+      subPosition: 'bottom-center',
       subMaxWords: 0,
       subUppercase: '',
       subLook: true,
@@ -2087,9 +2142,10 @@
       $('ssBox').style.color = ink;
       $('ssTiktok').style.color = c;
       $('ssClean').style.color = c;
-      $('ssClassic').style.color = '#FFFFFF';
-      $('ssClassic').style.textShadow = `-1px -1px #000, 1px -1px #000, -1px 1px #000, 1px 1px #000`;
-      document.querySelector('#ssClassic').nextElementSibling.style.color = c;
+      const classicBase = document.querySelector('.ss-classic');
+      classicBase.style.color = '#FFFFFF';
+      classicBase.style.textShadow = `-1px -1px #000, 1px -1px #000, -1px 1px #000, 1px 1px #000`;
+      $('ssClassic').style.color = c;
       $('ssNeon').style.color = c;
       $('ssNeon').style.textShadow = `0 0 4px #fff, 0 0 10px ${c}, 0 0 17px ${c}`;
       $('ssMrbeast').style.background = '#000000';
@@ -2102,7 +2158,8 @@
 
     function renderPreviewLayout() {
       const frame = $('pvFrame');
-      frame.className = `pv-frame r-${state.ratio.replace(':', '-')}`;
+      const previewRatio = state.layout === 'split_podcast' ? '9:16' : state.ratio;
+      frame.className = `pv-frame r-${previewRatio.replace(':', '-')}`;
 
       const lay = $('pvLayout');
       if (state.layout === 'blur') {
@@ -2116,6 +2173,12 @@
         lay.innerHTML =
           `<div class="pv-scene-full" style="filter:brightness(0.95);">${PERSON_SVG}</div>` +
           '<div class="pv-face-box"><span class="pv-face-tag">WAJAH</span></div>';
+      } else if (state.layout === 'split_podcast') {
+        lay.innerHTML =
+          '<div class="pv-podcast-wrap">' +
+            `<div class="pv-podcast-panel"><span class="pv-podcast-label">WAJAH KIRI</span>${PERSON_SVG}</div>` +
+            `<div class="pv-podcast-panel"><span class="pv-podcast-label">WAJAH KANAN</span>${PERSON_SVG}</div>` +
+          '</div>';
       } else {
         const camPct = Math.max(28, Math.min(52, Number($('camRatio').value) || 38));
         const camZoom = Math.max(1, Math.min(2, Number($('camZoom').value) / 100 || 1));
@@ -2140,13 +2203,14 @@
       const theme = state.subTheme in THEME_CFG ? state.subTheme : 'hormozi';
       const cfg = THEME_CFG[theme];
       const isTemplate = theme.startsWith('tpl_');
+      const previewSubPosition = state.layout === 'split_podcast' ? 'center' : state.subPosition;
 
       const layoutInfo = state.layout === 'blur' && state.blurFgRatio !== 'asli'
         ? `${LAYOUT_LABEL.blur} ${state.blurFgRatio}`
         : (LAYOUT_LABEL[state.layout] || state.layout);
       const info = state.subEnabled
-        ? `${state.ratio} • ${layoutInfo} • ${cfg.label} • ${state.subFont}`
-        : `${state.ratio} • ${layoutInfo} • Tanpa Subtitle`;
+        ? `${state.layout === 'split_podcast' ? '9:16' : state.ratio} • ${layoutInfo} • ${cfg.label} • ${state.subFont}`
+        : `${state.layout === 'split_podcast' ? '9:16' : state.ratio} • ${layoutInfo} • Tanpa Subtitle`;
       $('pvMeta').textContent = info;
 
       if (!state.subEnabled) {
@@ -2156,27 +2220,60 @@
       }
       wrap.style.display = 'flex';
 
-      const isVert = state.ratio === '9:16' || state.ratio === '4:5' || state.ratio === '1:1';
+      const isVert = state.layout === 'split_podcast' || state.ratio === '9:16' || state.ratio === '4:5' || state.ratio === '1:1';
       wrap.style.top = 'auto';
       wrap.style.bottom = 'auto';
       wrap.style.transform = 'none';
-      wrap.style.left = '50%';
+      wrap.style.left = '6%';
+      wrap.style.right = '6%';
+      wrap.style.width = 'auto';
+      wrap.style.maxWidth = 'none';
       wrap.style.textAlign = 'center';
-      if (isTemplate) {
+      wrap.style.justifyContent = 'center';
+      wrap.style.flexDirection = 'row';
+      const manualPositions = {
+        'top-left': [0.06, isVert ? 0.13 : 0.08, 'left', 'top'],
+        'top-center': [0.50, isVert ? 0.13 : 0.08, 'center', 'top'],
+        'top-right': [0.94, isVert ? 0.13 : 0.08, 'right', 'top'],
+        'middle-left': [0.06, 0.50, 'left', 'middle'],
+        center: [0.50, 0.50, 'center', 'middle'],
+        'middle-right': [0.94, 0.50, 'right', 'middle'],
+        'bottom-left': [0.06, isVert ? 0.80 : 0.90, 'left', 'bottom'],
+        'bottom-center': [0.50, isVert ? 0.80 : 0.90, 'center', 'bottom'],
+        'bottom-right': [0.94, isVert ? 0.80 : 0.90, 'right', 'bottom'],
+      };
+      if (isTemplate && previewSubPosition === 'template') {
         wrap.style.left = `${cfg.anchor[0] * 100}%`;
+        wrap.style.right = 'auto';
+        wrap.style.width = cfg.anchor[2] === 1 ? '84%' : '88%';
+        wrap.style.maxWidth = '88%';
         wrap.style.top = `${cfg.anchor[1] * 100}%`;
         wrap.style.transform = cfg.anchor[2] === 5 ? 'translate(-50%, -50%)' : (cfg.anchor[2] === 1 ? 'translateY(-100%)' : 'translate(-50%, -100%)');
         wrap.style.textAlign = cfg.anchor[2] === 1 ? 'left' : 'center';
-      } else if (state.subPosition === 'top') {
+        wrap.style.justifyContent = cfg.anchor[2] === 1 ? 'flex-start' : 'center';
+      } else if (manualPositions[previewSubPosition]) {
+        const [x, y, horizontal, vertical] = manualPositions[previewSubPosition];
+        wrap.style.left = `${x * 100}%`;
+        wrap.style.right = 'auto';
+        wrap.style.width = '88%';
+        wrap.style.maxWidth = '88%';
+        wrap.style.top = `${y * 100}%`;
+        const tx = horizontal === 'left' ? '0' : (horizontal === 'right' ? '-100%' : '-50%');
+        const ty = vertical === 'top' ? '0' : (vertical === 'bottom' ? '-100%' : '-50%');
+        wrap.style.transform = `translate(${tx}, ${ty})`;
+        wrap.style.textAlign = horizontal;
+        wrap.style.justifyContent = horizontal === 'left' ? 'flex-start' : (horizontal === 'right' ? 'flex-end' : 'center');
+      } else if (previewSubPosition === 'top') {
         wrap.style.top = isVert ? '13%' : '8%';
-      } else if (state.subPosition === 'middle') {
+      } else if (previewSubPosition === 'middle') {
         wrap.style.top = '50%';
         wrap.style.transform = 'translateY(-50%)';
-      } else if (state.subPosition === 'seam') {
+      } else if (previewSubPosition === 'seam') {
         wrap.style.bottom = '58%';
       } else {
         wrap.style.bottom = isVert ? '20%' : '10%';
       }
+      if (isTemplate && (cfg.effect === 'stack' || theme === 'tpl_dua_baris')) wrap.style.flexDirection = 'column';
 
       const overrideMax = Number(state.subMaxWords) || 0;
       const isBoxTheme = theme === 'box' || theme === 'mrbeast_box';
@@ -2207,6 +2304,9 @@
         const sp = document.createElement('span');
         sp.className = `pv-sub-word t-${theme}`;
         sp.textContent = useUpper ? rawWord.toUpperCase() : rawWord;
+        if (isTemplate && cfg.effect === 'mixed') {
+          sp.style.fontFamily = getFontMeta(globalIdx % 2 ? 'Bebas Neue' : 'Anton').stack;
+        }
 
         if (theme === 'box') {
           sp.style.background = accent;
@@ -2312,11 +2412,19 @@
 
     // Visual selectors binding
     bindCardGroup('ratioGroup', '.v-card', (v) => {
+      if (state.layout === 'split_podcast') return;
       state.ratio = v;
       renderPreviewLayout();
     });
     bindCardGroup('layoutGroup', '.v-card', (v) => {
       state.layout = v;
+      const podcastMode = v === 'split_podcast';
+      document.querySelectorAll('#ratioGroup .v-card').forEach((button) => {
+        button.hidden = podcastMode && button.dataset.val !== '9:16';
+        button.classList.toggle('active', button.dataset.val === (podcastMode ? '9:16' : state.ratio));
+      });
+      if (podcastMode) state.ratio = '9:16';
+      $('subPositionControl').classList.toggle('hidden', podcastMode);
       $('gamerBox').classList.toggle('hidden', v !== 'gamer');
       $('blurFgBox').classList.toggle('hidden', v !== 'blur');
       renderPreviewLayout();
@@ -2338,12 +2446,8 @@
       renderPreviewSubtitle();
     });
     bindCardGroup('posGroup', '.pos-card', (v) => {
-      if (state.subTheme.startsWith('tpl_')) {
-        state.subPosition = 'template';
-        syncTemplateControls();
-        return;
-      }
       state.subPosition = v;
+      syncTemplateControls();
       renderPreviewSubtitle();
     });
     bindCardGroup('maxWordsGroup', '.chip-btn', (v) => {

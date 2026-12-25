@@ -1104,6 +1104,39 @@ function buildFilterGraph({ layout, W, H, srcW, srcH, face, camRatio, blurFgRati
     const x = Math.round(Math.max(0, Math.min(sw - W, cx * sw - W / 2)));
     const y = Math.round(Math.max(0, Math.min(sh - H, cy * sh - H / 2)));
     base = `[0:v]scale=${sw}:${sh}:flags=lanczos,crop=${W}:${H}:${x}:${y},setsar=1[vbase]`;
+  } else if (layout === 'split_podcast') {
+    const faces = Array.isArray(face && face.faces) ? face.faces.slice(0, 2).sort((a, b) => a.cx - b.cx) : [];
+    if (faces.length < 2) {
+      const targetAspect = 4 / 5;
+      let cropW = srcW;
+      let cropH = srcH;
+      if (srcW / srcH > targetAspect) cropW = toEven(srcH * targetAspect, 2, srcW);
+      else cropH = toEven(srcW / targetAspect, 2, srcH);
+      const cropX = toEven((srcW - cropW) / 2, 0, srcW - cropW);
+      const cropY = toEven((srcH - cropH) / 2, 0, srcH - cropH);
+      const bw = toEven(W / 4, 64, W);
+      const bh = toEven(H / 4, 64, H);
+      base = `[0:v]split=2[vbg][vfg];[vbg]scale=${bw}:${bh}:force_original_aspect_ratio=increase,crop=${bw}:${bh},boxblur=5:2,scale=${W}:${H}:flags=bilinear,eq=brightness=-0.05,setsar=1[bg];[vfg]crop=${cropW}:${cropH}:${cropX}:${cropY},scale=${W}:${H}:force_original_aspect_ratio=decrease,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[vbase]`;
+    } else {
+    const panelH = H / 2;
+    const panelAspect = W / panelH;
+    let cropW = toEven(Math.min(srcW, srcH * panelAspect, srcW * 0.50), 2, srcW);
+    let cropH = toEven(cropW / panelAspect, 2, srcH);
+    if (cropH > srcH) {
+      cropH = toEven(srcH, 2, srcH);
+      cropW = toEven(Math.min(srcW, cropH * panelAspect), 2, srcW);
+    }
+    const panelCrop = (item) => {
+      const centerX = item.cx * srcW;
+      const faceY = item.cy * srcH;
+      const x = toEven(Math.max(0, Math.min(srcW - cropW, centerX - cropW / 2)), 0, srcW - cropW);
+      const y = toEven(Math.max(0, Math.min(srcH - cropH, faceY - cropH * 0.40)), 0, srcH - cropH);
+      return `${cropW}:${cropH}:${x}:${y}`;
+    };
+    const upperCrop = panelCrop(faces[0]);
+    const lowerCrop = panelCrop(faces[1]);
+    base = `[0:v]split=2[va][vb];[va]crop=${upperCrop},scale=${W}:${panelH}:flags=lanczos,setsar=1[upper];[vb]crop=${lowerCrop},scale=${W}:${panelH}:flags=lanczos,setsar=1[lower];[upper][lower]vstack=inputs=2,drawbox=x=0:y=${panelH - 1}:w=${W}:h=3:color=black@0.55:t=fill,setsar=1[vbase]`;
+    }
   } else if (layout === 'gamer') {
     const ratio = Math.max(0.28, Math.min(0.52, Number(camRatio) || 0.38));
     const topH = toEven(H * ratio, 120, H - 120);
@@ -1213,7 +1246,13 @@ function buildFilterGraph({ layout, W, H, srcW, srcH, face, camRatio, blurFgRati
 async function processClipJob(job, cfg, preDownloadedPath = null) {
   const tempToClean = [];
   const jobId = job.id;
-  const { W, H, maxH } = resolvePreset(cfg.ratio, cfg.quality);
+  const allowedLayouts = new Set(['blur', 'zoom', 'face', 'gamer', 'split_podcast']);
+  if (!allowedLayouts.has(cfg.layout)) cfg.layout = 'blur';
+  let { W, H, maxH } = resolvePreset(cfg.ratio, cfg.quality);
+  if (cfg.layout === 'split_podcast') {
+    cfg.ratio = '9:16';
+    ({ W, H, maxH } = resolvePreset('9:16', cfg.quality));
+  }
   const aiMeta = sanitizeAiMeta(cfg.aiMeta);
 
   const rawStart = String(cfg.start || '').trim();
@@ -1353,7 +1392,7 @@ async function processClipJob(job, cfg, preDownloadedPath = null) {
     let faceInfo = { found: false, cx: 0.5, cy: 0.34 };
     const camPosition = ['auto', 'top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(cfg.camPosition)
       ? cfg.camPosition : 'auto';
-    const needFace = cfg.layout === 'face' || (cfg.layout === 'gamer' && camPosition === 'auto');
+    const needFace = cfg.layout === 'face' || (cfg.layout === 'gamer' && camPosition === 'auto') || cfg.layout === 'split_podcast';
     if (needFace && TOOLS.pythonCmd && fs.existsSync(ENGINE_PATH)) {
       job.stage = 'face';
       job.percent = 38;
@@ -1364,6 +1403,7 @@ async function processClipJob(job, cfg, preDownloadedPath = null) {
         '--samples', '24',
       ];
       if (cfg.layout === 'gamer' && camPosition === 'auto') faceArgs.push('--prefer-edges');
+      if (cfg.layout === 'split_podcast') faceArgs.push('--multi');
       const rf = await runSpawn(job, TOOLS.pythonCmd, faceArgs, {
         env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
         onLine: (l, src) => { if (src === 'stderr') pushLog(job, l); },
@@ -1372,16 +1412,23 @@ async function processClipJob(job, cfg, preDownloadedPath = null) {
       if (parsed && parsed.ok) {
         faceInfo = parsed;
         pushLog(job, parsed.found
-          ? `Facecam dikunci di (${parsed.cx}, ${parsed.cy}) dari ${parsed.samples} sampel konsisten.`
+          ? (cfg.layout === 'split_podcast'
+            ? `${(parsed.faces || []).length} wajah podcast terdeteksi dari ${parsed.samples} sampel stabil.`
+            : `Facecam dikunci di (${parsed.cx}, ${parsed.cy}) dari ${parsed.samples} sampel konsisten.`)
           : (cfg.layout === 'gamer'
             ? 'PERINGATAN: wajah tidak ditemukan sepanjang sampel; memakai crop lama tengah-atas. Pilih posisi facecam manual bila facecam berada di pojok.'
+            : (cfg.layout === 'split_podcast'
+              ? 'Kurang dari 2 wajah terdeteksi; memakai Blur Fill 4:5 dan subtitle bawah.'
             : 'Wajah tidak ditemukan sepanjang sampel; memakai posisi crop default.')
+          )
         );
-      } else if (cfg.layout === 'gamer') {
+      } else if (cfg.layout === 'gamer' || cfg.layout === 'split_podcast') {
         pushLog(job, `PERINGATAN: deteksi facecam gagal${rf.stderr ? `: ${rf.stderr.slice(-220)}` : ''}; memakai crop lama tengah-atas. Pilih posisi facecam manual bila perlu.`);
       }
-    } else if (cfg.layout === 'gamer' && camPosition === 'auto') {
-      pushLog(job, 'PERINGATAN: Python/OpenCV tidak tersedia; memakai crop lama tengah-atas. Pilih posisi facecam manual bila facecam berada di pojok.');
+    } else if ((cfg.layout === 'gamer' && camPosition === 'auto') || cfg.layout === 'split_podcast') {
+      pushLog(job, cfg.layout === 'split_podcast'
+        ? 'Deteksi dua wajah tidak tersedia; memakai Blur Fill 4:5 dan subtitle bawah.'
+        : 'PERINGATAN: Python/OpenCV tidak tersedia; memakai crop lama tengah-atas. Pilih posisi facecam manual bila facecam berada di pojok.');
     }
     if (cfg.layout === 'gamer' && camPosition !== 'auto') {
       pushLog(job, `Facecam memakai posisi manual ${camPosition}, zoom ${Number(cfg.camZoom) || 1}x.`);
@@ -1429,7 +1476,9 @@ async function processClipJob(job, cfg, preDownloadedPath = null) {
           '--color', cfg.subColor || '#FFE14D',
           '--width', String(W),
           '--height', String(H),
-          '--position', cfg.subPosition || 'bottom',
+          '--position', cfg.layout === 'split_podcast'
+            ? ((faceInfo.faces || []).length >= 2 ? 'center' : 'bottom')
+            : (cfg.subPosition || 'bottom'),
           '--font', cfg.subFont || 'Arial Black',
           '--font-scale', String(Math.max(0.6, Math.min(1.5, Number(cfg.subScale) || 1.0))),
           '--max-words', String(Math.max(0, Math.min(6, Number(cfg.subMaxWords) || 0))),

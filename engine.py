@@ -145,7 +145,20 @@ def build_ass_content(
     font_size = max(24, int(round(short_side * base_factor * max(0.6, min(1.5, font_scale)))))
 
     margin_lr = max(24, int(round(width * 0.06)))
-    if position == "top":
+    grid_positions = {
+        "top-left": (7, "top"), "top-center": (8, "top"), "top-right": (9, "top"),
+        "middle-left": (4, "middle"), "center": (5, "middle"), "middle-right": (6, "middle"),
+        "bottom-left": (1, "bottom"), "bottom-center": (2, "bottom"), "bottom-right": (3, "bottom"),
+    }
+    if position in grid_positions:
+        alignment, vertical = grid_positions[position]
+        if vertical == "top":
+            margin_v = int(round(height * (0.14 if height >= width else 0.08)))
+        elif vertical == "middle":
+            margin_v = 0
+        else:
+            margin_v = int(round(height * (0.22 if height >= width else 0.10)))
+    elif position == "top":
         alignment = 8
         margin_v = int(round(height * (0.14 if height >= width else 0.08)))
     elif position == "middle":
@@ -310,8 +323,17 @@ def build_template_ass(words, width, height, theme, color_hex="", position="temp
     margin_lr = max(24, int(round(width * min(ax, 1 - ax))))
     margin_v = int(round(height * (ay if align in (7, 8, 9) else 1 - ay)))
     if position != "template":
-        align = {"top": 8, "middle": 5, "seam": 2, "bottom": 2}.get(position, align)
-        margin_v = int(round(height * ({"top": 0.14, "middle": 0.5, "seam": 0.42, "bottom": 0.20}.get(position, 0.2))))
+        top_y = 0.14 if height >= width else 0.08
+        bottom_y = 0.78 if height >= width else 0.90
+        grid_anchors = {
+            "top-left": (0.06, top_y, 7), "top-center": (0.50, top_y, 8), "top-right": (0.94, top_y, 9),
+            "middle-left": (0.06, 0.50, 4), "center": (0.50, 0.50, 5), "middle-right": (0.94, 0.50, 6),
+            "bottom-left": (0.06, bottom_y, 1), "bottom-center": (0.50, bottom_y, 2), "bottom-right": (0.94, bottom_y, 3),
+            "top": (0.50, top_y, 8), "middle": (0.50, 0.50, 5), "seam": (0.50, 0.42, 2), "bottom": (0.50, bottom_y, 2),
+        }
+        if position in grid_anchors:
+            ax, ay, align = grid_anchors[position]
+            margin_v = int(round(height * (top_y if align in (7, 8, 9) else (1 - ay if align in (1, 2, 3) else 0))))
     kind = cfg["kind"]
     outline = max(1, round(font_size * (0.055 if kind in ("soft", "karaoke") else 0.10)))
     shadow = max(1, round(font_size * (0.10 if kind == "glow" else 0.035)))
@@ -621,7 +643,44 @@ def cmd_detect_face(args):
 
     cap.release()
     if not detections:
-        print(json.dumps({"ok": True, "found": False, "cx": 0.5, "cy": 0.34, "samples": 0}))
+        print(json.dumps({"ok": True, "found": False, "faces": [], "cx": 0.5, "cy": 0.34, "samples": 0}))
+        return
+
+    if args.multi:
+        # Build stable spatial clusters across sampled frames, then keep the two
+        # most supported/dominant positions for the split podcast layout.
+        clusters = []
+        ordered = sorted(detections, key=lambda item: item["area"], reverse=True)
+        for seed in ordered:
+            radius_x = max(0.075, seed["w"] * 1.35)
+            radius_y = max(0.10, seed["h"] * 1.45)
+            by_frame = {}
+            for item in detections:
+                if abs(item["cx"] - seed["cx"]) <= radius_x and abs(item["cy"] - seed["cy"]) <= radius_y:
+                    old = by_frame.get(item["frame"])
+                    if old is None or item["area"] > old["area"]:
+                        by_frame[item["frame"]] = item
+            cluster = list(by_frame.values())
+            if len(cluster) < min(2, max(1, len(indices) // 8)):
+                continue
+            median_x = float(statistics.median(item["cx"] for item in cluster))
+            median_y = float(statistics.median(item["cy"] for item in cluster))
+            if any(abs(median_x - c["cx"]) <= max(0.075, c["w"] * 1.35) and
+                   abs(median_y - c["cy"]) <= max(0.10, c["h"] * 1.45) for c in clusters):
+                continue
+            clusters.append({
+                "cx": median_x, "cy": median_y,
+                "w": float(statistics.median(item["w"] for item in cluster)),
+                "h": float(statistics.median(item["h"] for item in cluster)),
+                "area": float(statistics.median(item["area"] for item in cluster)),
+                "samples": len(cluster),
+            })
+        clusters.sort(key=lambda item: (item["samples"], item["area"]), reverse=True)
+        faces = sorted(clusters[:2], key=lambda item: item["cx"])
+        print(json.dumps({"ok": True, "found": len(faces) >= 2, "faces": faces,
+                          "cx": faces[0]["cx"] if faces else 0.5,
+                          "cy": faces[0]["cy"] if faces else 0.34,
+                          "samples": sum(item["samples"] for item in faces)}))
         return
 
     # Fixed facecams recur at the same screen location; moving game characters do not.
@@ -692,6 +751,7 @@ def main():
     p_df.add_argument("--video", required=True)
     p_df.add_argument("--samples", type=int, default=16)
     p_df.add_argument("--prefer-edges", action="store_true")
+    p_df.add_argument("--multi", action="store_true")
     p_df.set_defaults(func=cmd_detect_face)
 
     args = parser.parse_args()
